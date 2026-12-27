@@ -21,7 +21,7 @@ build/src/morphing_test.o: CXXFLAGS= -DNDEBUG $(OPT_FLAGS) -pthread -std=c++26 -
 build/src/morphing_test.o: src/morphing_test.cpp
 	$(CXX) $(CXXFLAGS) -c -o build/src/morphing_test.o src/morphing_test.cpp
 
-build/src/path_test.o: CXXFLAGS= -fconcepts-diagnostics-depth=2 -DNDEBUG $(OPT_FLAGS) -pthread -std=c++26  -fcontracts -freflection --embed-dir=$(MODULE_DIRECTORY)/grammars-v4/antlr/antlr4 --embed-dir=$(MODULE_DIRECTORY)/grammars-v4/xpath/xpath31 -I../include -I../src -I../include/io/xpath -I../external/cairns/include -I$(MODULE_DIRECTORY)/doctest -I$(MODULE_DIRECTORY)/mio/include -I$(MODULE_DIRECTORY)/expected/include -I$(MODULE_DIRECTORY)/graph-v3/include -I$(MODULE_DIRECTORY)/zlib/dist/include -I$(MODULE_DIRECTORY)/antlr4-thresher/include -MMD -Wl,--allow-multiple-definition
+build/src/path_test.o: CXXFLAGS= -fconcepts-diagnostics-depth=2 -DNDEBUG $(OPT_FLAGS) -pthread -std=c++26  -fcontracts -freflection -fconstexpr-ops-limit=134217728 --embed-dir=$(MODULE_DIRECTORY)/grammars-v4/antlr/antlr4 --embed-dir=$(MODULE_DIRECTORY)/grammars-v4/xpath/xpath31 -I../include -I../src -I../include/io/xpath -I../external/cairns/include -I$(MODULE_DIRECTORY)/doctest -I$(MODULE_DIRECTORY)/mio/include -I$(MODULE_DIRECTORY)/expected/include -I$(MODULE_DIRECTORY)/graph-v3/include -I$(MODULE_DIRECTORY)/zlib/dist/include -I$(MODULE_DIRECTORY)/antlr4-thresher/include -MMD -Wl,--allow-multiple-definition
 build/src/path_test.o: src/path_test.cpp
 	$(CXX) $(CXXFLAGS) -c -o build/src/path_test.o src/path_test.cpp
 
