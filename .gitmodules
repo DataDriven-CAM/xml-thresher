@@ -1,0 +1,6 @@
+[submodule "exteranl/cairns"]
+	path = external/cairns/cairns
+	url = https://github.com/Sylvan-Materials/cairns
+[submodule "external/cairns"]
+	path = external/cairns
+	url = https://github.com/Sylvan-Materials/cairns
