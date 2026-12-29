@@ -102,7 +102,6 @@ if (!ok) {
  }
 
 TEST_CASE("test xpath3.1 expressions"){
-    std::u8string expr=u8"/pt:elements/pt:element[@symbol='C']";
     static constexpr char8_t g4LexerBuf[] = {
         #embed "XPath31Lexer.g4"
     };
@@ -134,7 +133,7 @@ TEST_CASE("test xpath3.1 expressions"){
         &std::fclose
     );
     if (!file) {
-        throw std::runtime_error("Failed to open file: " + expressionsPath.string());
+        throw std::runtime_error("Failed to open file: " + expressionsPath.display_string());
     }
 
     std::u8string content{};
@@ -147,22 +146,23 @@ TEST_CASE("test xpath3.1 expressions"){
     );
 
     if (std::ferror(file.get())) {
-        throw std::runtime_error("Error reading file: " + expressionsPath.string());
+        throw std::runtime_error("Error reading file: " + expressionsPath.display_string());
     }
     auto start = std::chrono::high_resolution_clock::now();
     size_t count=0;
     size_t successful=0;
     double xpathTime=0.0;
     for (auto line_range : content | std::views::split(u8'\n')) {
-        count++;
         std::u8string_view line(line_range.begin(), line_range.end());
-        if (!line.empty() && line.back() == u8'\r') {
-            line.remove_suffix(1);
-        }
+        if (!line.empty() && line.back() == u8'\r') line.remove_suffix(1);
+        while (!line.empty() && (line.back() == u8' ' || line.back() == u8'\t')) line.remove_suffix(1);
+        if (!line.empty() && line.back() == u8';') line.remove_suffix(1);
+        if (line.empty()) continue;
+        count++;
         //std::cout << line << '\n';
         try{
             auto startXPath = std::chrono::high_resolution_clock::now();
-            sylvanmats::primeval::LexerStream lexStream(compiledLexer, lexerSrc, expr);
+            sylvanmats::primeval::LexerStream lexStream(compiledLexer, lexerSrc, line);
             sylvanmats::primeval::ParserStream parserStream(compiledParser, lexStream);
 
             bool ok = false;
@@ -172,9 +172,10 @@ TEST_CASE("test xpath3.1 expressions"){
             if (!ok) {
                 auto ft = parserStream.furthest_token();
                 std::string_view sv(reinterpret_cast<const char*>(ft.text.data()), ft.text.size());
-                MESSAGE("Failed at token index=", parserStream.furthest_token_index(),
-                        " kind=", ft.kind, " text='", sv, "'");
-            }
+                std::string_view lineSv(reinterpret_cast<const char*>(line.data()), line.size());
+                std::string_view tokSv(reinterpret_cast<const char*>(ft.text.data()), ft.text.size());
+                MESSAGE(lineSv, " failed at token index=", parserStream.furthest_token_index(),
+                        " kind=", ft.kind, " text='", tokSv, "'");            }
             else{
                 successful++;
             }
