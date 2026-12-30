@@ -12,7 +12,8 @@
     "graph-v3": "stdgraph/graph-v3",
     "antlr4-thresher" : "DataDriven-CAM/antlr4-thresher",
     "antlr4": "antlr/antlr4",
-    "zlib": "madler/zlib"
+    "zlib": "madler/zlib",
+    "llama": "ggml-org/llama.cpp"
   },
   "devDependencies": {
     "doctest": "onqtam/doctest",
