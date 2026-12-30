@@ -15,9 +15,6 @@
 #include "io/xml/Path.cpp"
 #include "io/xml/Path.h"
 #include "io/xml/Binder.h"
-#include "io/xml/XMLLexer.h"
-#include "io/xml/XMLParser.h"
-#include "io/xpath/XPath31Lexer.h"
 
 #include "graph/views/dfs.hpp"
 
