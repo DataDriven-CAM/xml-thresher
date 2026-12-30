@@ -263,10 +263,12 @@ public:
     constexpr explicit XPathStreamEvaluator(const CompiledXPathQuery<MaxQuerySteps>& query) noexcept
         : query_(query) {}
 
+    // 1. Primary 4-argument overload (forwards `text` to `on_match` when an element step matches)
     template <typename OnMatchCallback>
     constexpr void on_start_element(
         std::u8string_view local_name,
         std::span<const XmlAttributeView> attrs,
+        std::u8string_view text,
         OnMatchCallback&& on_match
     ) noexcept {
         size_t prev_matched = depth_stack_.empty() ? 0 : depth_stack_.back().matched_step_count;
@@ -292,9 +294,9 @@ public:
         depth_stack_.push(DepthState{.matched_step_count = next_matched});
 
         if (next_matched == query_.steps.size()) {
-            on_match(local_name, attrs, std::u8string_view{});
+            on_match(local_name, attrs, text);
         } else if (next_matched + 1 == query_.steps.size() &&
-                   query_.steps[next_matched].axis == XPathAxis::attribute) {
+                query_.steps[next_matched].axis == XPathAxis::attribute) {
             std::u8string_view target_attr = query_.steps[next_matched].local_name;
             for (const auto& attr : attrs) {
                 if (attr.name == target_attr) {
@@ -302,6 +304,16 @@ public:
                 }
             }
         }
+    }
+
+    // 2. Backwards-compatible 3-argument wrapper
+    template <typename OnMatchCallback>
+    constexpr void on_start_element(
+        std::u8string_view local_name,
+        std::span<const XmlAttributeView> attrs,
+        OnMatchCallback&& on_match
+    ) noexcept {
+        on_start_element(local_name, attrs, std::u8string_view{}, std::forward<OnMatchCallback>(on_match));
     }
 
     constexpr void on_end_element() noexcept {

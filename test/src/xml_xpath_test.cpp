@@ -55,6 +55,26 @@ consteval auto bake_xpath_query(
     return compiler.query;
 }
 
+struct citation {
+    std::string id{};
+    std::string type{};
+    std::string publisher{};
+    std::string publisher_place{};
+    std::string volume{};
+    std::string edition{};
+    std::string title{};
+    std::vector<std::string> author{};
+    struct {
+        std::string date_parts{};
+        std::string season{};
+        std::string circa{};
+        std::string literal{};
+        std::string raw{};
+    } issued{};
+    std::string journalAbbreviation{};
+    std::variant<int, std::string> number_of_pages{};
+};
+
 } // namespace
 
 TEST_SUITE("xpaths"){
@@ -120,6 +140,73 @@ TEST_CASE("Compile-time XSD binding (Crossref 3.0) and XPath 3.1 extraction (Ope
         CHECK(crossrefBinder.vertices()[2].xsd_element_id == ID_HEAD);
     }
 
+    SUBCASE("Extract Crossref <journal_cite> fields into citation struct via consteval XPath 3.1") {
+        static constexpr auto q_doi     = bake_xpath_query(u8"//journal_cite/doi", compiledParser, parserSrc, compiledLexer, lexerSrc);
+        static constexpr auto q_title   = bake_xpath_query(u8"//journal_cite/article_title", compiledParser, parserSrc, compiledLexer, lexerSrc);
+        static constexpr auto q_year    = bake_xpath_query(u8"//journal_cite/year", compiledParser, parserSrc, compiledLexer, lexerSrc);
+        static constexpr auto q_volume  = bake_xpath_query(u8"//journal_cite/volume", compiledParser, parserSrc, compiledLexer, lexerSrc);
+        static constexpr auto q_jabbr   = bake_xpath_query(u8"//journal_cite/journal_abbreviation", compiledParser, parserSrc, compiledLexer, lexerSrc);
+        static constexpr auto q_surname = bake_xpath_query(u8"//journal_cite/contributors/contributor/surname", compiledParser, parserSrc, compiledLexer, lexerSrc);
+
+        constexpr std::u8string_view crossrefCiteXml =
+            u8R"(<?xml version="1.0" encoding="UTF-8"?>
+    <crossref_result xmlns="http://crossref.org" version="3.0" xmlns:xsi="http://w3.org">
+    <query_result>
+        <head><doi_batch_id>batch_2026_12</doi_batch_id></head>
+        <body>
+        <forward_link doi="10.1021/jacs.0c00001">
+            <journal_cite fl_count="12">
+            <issn type="print">0002-7863</issn>
+            <journal_title>Journal of the American Chemical Society</journal_title>
+            <journal_abbreviation>J. Am. Chem. Soc.</journal_abbreviation>
+            <article_title>Compile-Time XSD and XPath 3.1 Evaluation in C++26</article_title>
+            <contributors>
+                <contributor sequence="first" contributor_role="author">
+                <given_name>Roger</given_name>
+                <surname>Mats</surname>
+                </contributor>
+                <contributor sequence="additional" contributor_role="author">
+                <given_name>Ada</given_name>
+                <surname>Lovelace</surname>
+                </contributor>
+            </contributors>
+            <volume>148</volume>
+            <issue>4</issue>
+            <first_page>1024</first_page>
+            <year>2026</year>
+            <publication_type>full_text</publication_type>
+            <doi>10.1021/jacs.6c01024</doi>
+            </journal_cite>
+        </forward_link>
+        </body>
+    </query_result>
+    </crossref_result>)";
+
+        auto to_str = [](std::u8string_view sv) {
+            return std::string(reinterpret_cast<const char*>(sv.data()), sv.size());
+        };
+
+        sylvanmats::io::xml::Binder<128, 128, 8, 16> citeBinder(crossrefCiteXml, &crossrefSchema);
+        REQUIRE(!citeBinder.vertices().empty());
+
+        citation csl{.type = "article-journal"};
+
+        citeBinder.query(q_doi,     [&](auto, auto, std::u8string_view txt) { csl.id = to_str(txt); });
+        citeBinder.query(q_title,   [&](auto, auto, std::u8string_view txt) { csl.title = to_str(txt); });
+        citeBinder.query(q_year,    [&](auto, auto, std::u8string_view txt) { csl.issued.date_parts = "[[" + to_str(txt) + "]]"; });
+        citeBinder.query(q_volume,  [&](auto, auto, std::u8string_view txt) { csl.volume = to_str(txt); });
+        citeBinder.query(q_jabbr,   [&](auto, auto, std::u8string_view txt) { csl.journalAbbreviation = to_str(txt); });
+        citeBinder.query(q_surname, [&](auto, auto, std::u8string_view txt) { csl.author.push_back(to_str(txt)); });
+
+        CHECK(csl.id == "10.1021/jacs.6c01024");
+        CHECK(csl.title == "Compile-Time XSD and XPath 3.1 Evaluation in C++26");
+        CHECK(csl.issued.date_parts == "[[2026]]");
+        CHECK(csl.volume == "148");
+        CHECK(csl.journalAbbreviation == "J. Am. Chem. Soc.");
+        REQUIRE(csl.author.size() == 2);
+        CHECK(csl.author[0] == "Mats");
+        CHECK(csl.author[1] == "Lovelace");
+    }
     SUBCASE("Extract benzene bond parameters from openff-2.3.0.offxml via consteval XPath 3.1") {
         static constexpr auto q_cc = bake_xpath_query(
             u8"//Bonds/Bond[@smirks='[#6X3:1]:[#6X3:2]']",

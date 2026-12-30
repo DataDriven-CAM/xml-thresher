@@ -26,12 +26,6 @@ build/src/io/xml/Path.o: src/io/xml/Path.cpp
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -c -o build/src/io/xml/Path.o src/io/xml/Path.cpp
 	
-build/src/io/xml/Binder.o: CXXFLAGS= -DNDEBUG -O3 -fPIC -pthread -std=c++26 -Iinclude -Isrc -I$(MODULE_DIRECTORY)/mio/include -I$(MODULE_DIRECTORY)/expected/include -I$(MODULE_DIRECTORY)/graph-v3/include -I$(MODULE_DIRECTORY)/zlib/dist/include -MMD -MP
-build/src/io/xml/Binder.o: src/io/xml/Binder.cpp
-	@mkdir -p $(@D)
-	g++ --version
-	$(CXX) $(CXXFLAGS) -c -o build/src/io/xml/Binder.o src/io/xml/Binder.cpp
-
 build/src/io/xslt/Morpher.o: CXXFLAGS= -DNDEBUG -O3 -fPIC -pthread -std=c++26 -Iinclude -Isrc -I$(MODULE_DIRECTORY)/mio/include -I$(MODULE_DIRECTORY)/expected/include -I$(MODULE_DIRECTORY)/graph-v3/include -I$(MODULE_DIRECTORY)/zlib/dist/include -MMD -MP
 build/src/io/xslt/Morpher.o: src/io/xslt/Morpher.cpp
 	@mkdir -p $(@D)

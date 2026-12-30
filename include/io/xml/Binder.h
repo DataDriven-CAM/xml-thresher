@@ -68,6 +68,24 @@ struct tag_indexer {
         }
         return {};
     }
+
+    [[nodiscard]] constexpr std::u8string_view inner_text(std::u8string_view xml) const noexcept {
+        if (forward_slashB > 0) return {}; // Self-closing tag <br/> has no text
+        size_t start = angle_end + 1;
+        if (start >= xml.size()) return {};
+        size_t end = xml.find(u8'<', start);
+        if (end == std::u8string_view::npos) end = xml.size();
+
+        std::u8string_view raw = xml.substr(start, end - start);
+        while (!raw.empty() && (raw.front() == u8' ' || raw.front() == u8'\n' || raw.front() == u8'\r' || raw.front() == u8'\t')) {
+            raw.remove_prefix(1);
+        }
+        while (!raw.empty() && (raw.back() == u8' ' || raw.back() == u8'\n' || raw.back() == u8'\r' || raw.back() == u8'\t')) {
+            raw.remove_suffix(1);
+        }
+        return raw;
+    }
+
 };
 
 struct xml_edge {
@@ -204,6 +222,7 @@ public:
             eval.on_start_element(
                 tag.local_name(xml_view_),
                 std::span<const sylvanmats::xml::XmlAttributeView>{attrs.data(), attrs.size()},
+                tag.inner_text(xml_view_),
                 on_match
             );
             open_depth = tag.depth + 1;
