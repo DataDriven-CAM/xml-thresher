@@ -6,16 +6,20 @@
 #include <string_view>
 #include <functional>
 
+#include <cairns/bit_set.h>
+
 #include "io/xml/Binder.h"
 
 namespace sylvanmats::io::xslt{
     class Morpher{
     protected:
-        xml::Binder xmlBinder;
-        xml::Binder xsltBinder;
+        xml::Binder<64, 64, 8, 16> xmlBinder;
+        xml::Binder<64, 64, 8, 16> xsltBinder;
     public:
         Morpher() = delete;
-        Morpher(std::string xmlPath, std::string xsltPath);
+        template <typename XsdSchemaType = void>
+        Morpher(std::string xmlPath, std::string xsltPath, const XsdSchemaType* xsd = nullptr) : xmlBinder (xml::Binder<64, 64, 8, 16>(xmlPath, xsd)), xsltBinder(xml::Binder<64, 64, 8, 16>(xsltPath, xsd)) {
+        };
         Morpher(const Morpher& orig) = delete;
         virtual ~Morpher() = default;
 

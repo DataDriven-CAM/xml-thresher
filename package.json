@@ -16,6 +16,8 @@
   },
   "devDependencies": {
     "doctest": "onqtam/doctest",
+    "openff-forcefields": "openforcefield/openff-forcefields",
+    "crossref-schema": "gitlab:crossref/schema",
     "fmt": "fmtlib/fmt"
   },
   "scripts": {
@@ -23,6 +25,6 @@
     "lib": "make -j 3 -f Makefile all",
     "fmt": "cd cpp_modules/fmt && mkdir -p build && cd build && ccmake -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=TRUE -DCMAKE_INSTALL_PREFIX=../dist .. && make install",
     "build": "cd test && pwd && mkdir -p build/src && which make && make -j3  -f Makefile all",
-    "test": "cnpm build && cd test && pwd && ./test --test-case='test fragment xml'"
+    "test": "cnpm build && cd test && pwd && ./test --test-suite='xpaths'"
   }
 }

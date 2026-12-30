@@ -41,7 +41,7 @@ TEST_CASE("test path as container")
 {
 //    static_assert(std::copy_constructible<sylvanmats::io::xml::Path<std::u16string>>);
 //    static_assert(std::input_or_output_iterator<sylvanmats::io::xml::Path<std::u16string>>::iterator);
-    std::wstring_convert<deletable_facet<std::codecvt<char16_t, char, std::mbstate_t>>, char16_t> cv;
+    // std::wstring_convert<deletable_facet<std::codecvt<char16_t, char, std::mbstate_t>>, char16_t> cv;
     sylvanmats::io::xml::Path<std::u16string> path(u"/xsd:schema/xsd:element[@name]");
     CHECK_EQ(path.size(), 2);
     sylvanmats::io::xml::Path<std::u16string>&& path2=u"/xsd:schema/xsd:element[@name]"_xp;

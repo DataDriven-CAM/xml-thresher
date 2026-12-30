@@ -29,7 +29,6 @@ struct word_facet : Facet
 
 
 namespace sylvanmats::io::xml{
-    class Binder;
 
     enum ACTION{
         COMPARE,
@@ -45,16 +44,16 @@ namespace sylvanmats::io::xml{
     }
 
 
-    struct tag_indexer{
-        size_t index=0;
-        size_t angle_start=0;
-        size_t forward_slashA=0;
-        size_t space=0;
-        size_t forward_slashB=0;
-        size_t angle_end=0;
-        size_t depth=0;
-        std::vector<std::pair<std::u16string_view, std::u16string_view>> attributes;
-    };
+    // struct tag_indexer{
+    //     size_t index=0;
+    //     size_t angle_start=0;
+    //     size_t forward_slashA=0;
+    //     size_t space=0;
+    //     size_t forward_slashB=0;
+    //     size_t angle_end=0;
+    //     size_t depth=0;
+    //     std::vector<std::pair<std::u16string_view, std::u16string_view>> attributes;
+    // };
 
             template <typename T>
             struct iterator_traits {
@@ -65,7 +64,6 @@ namespace sylvanmats::io::xml{
 
     template<typename T> requires std::same_as<T, std::u16string> &&  std::copy_constructible<T>
     class Path {
-    friend class Binder;
     protected:
         std::allocator<T> allocations;
         T::size_type n=0;

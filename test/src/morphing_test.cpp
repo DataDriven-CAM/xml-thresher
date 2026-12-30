@@ -6,7 +6,7 @@
 #include <locale>
 #include <codecvt>
 #define protected public
-#include "io/tikz/GraphPublisher.h"
+//#include "io/tikz/GraphPublisher.h"
 
 #include "io/xml/Path.h"
 #include "io/xslt/Morpher.h"
