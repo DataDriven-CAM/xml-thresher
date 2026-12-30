@@ -1,3 +1,4 @@
+[![Test Status](https://github.com/DataDriven-CAM/xml-thresher/actions/workflows/test.yml/badge.svg)](https://github.com/DataDriven-CAM/xml-thresher/actions/workflows/test.yml)
 # xml-thresher
 binding from xml using c++ utf8/u16 and schema awareness
 
