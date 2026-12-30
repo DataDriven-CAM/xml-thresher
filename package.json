@@ -19,7 +19,8 @@
     "doctest": "onqtam/doctest",
     "openff-forcefields": "openforcefield/openff-forcefields",
     "crossref-schema": "gitlab:crossref/schema",
-    "fmt": "fmtlib/fmt"
+    "fmt": "fmtlib/fmt",
+    "grammars-v4": "antlr/grammars-v4"
   },
   "scripts": {
     "clean" : "make clean",
