@@ -1,3 +1,4 @@
+#define DOCTEST_CONFIG_TREAT_CHAR_STAR_AS_STRING
 #include <doctest/doctest.h>
 
 #ifndef DOCTEST_RUNTIME_STATIC_ASSERT
