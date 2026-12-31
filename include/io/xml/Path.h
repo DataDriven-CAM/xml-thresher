@@ -15,8 +15,6 @@
 #include <iomanip>
 #include <functional>
 
-#include "graph/container/compressed_graph.hpp"
-
 //#include "io/xpath/XPath31ParserBase.h"
 
 template<class Facet>
