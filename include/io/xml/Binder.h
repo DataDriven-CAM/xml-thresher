@@ -13,7 +13,7 @@
 #include <cairns/dfs.h>
 #include <cairns/fixed_stack.h>
 #include <cairns/symbol_table.h>
-#include "io/xml/XPathEvaluator.h"
+#include "io/xml/XPathStreamEvaluator.h"
 
 namespace sylvanmats::io::xml {
 
@@ -206,7 +206,7 @@ public:
             const auto& tag = verts[i];
             if (tag.forward_slashA > 0) continue; // Closing tag already handled via tag.depth unwinding
             while (open_depth > tag.depth) {
-                eval.on_end_element();
+                eval.on_end_element(on_match);
                 --open_depth;
             }
 
@@ -229,7 +229,7 @@ public:
         }
 
         while (open_depth > 0) {
-            eval.on_end_element();
+            eval.on_end_element(on_match);
             --open_depth;
         }
     }

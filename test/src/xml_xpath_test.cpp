@@ -22,7 +22,7 @@
 #include "primeval/ParserGenerator.h"
 #include "primeval/ParserStream.h"
 
-#include "io/xml/XPathEvaluator.h"
+#include "io/xml/XPathStreamEvaluator.h"
 #include "io/xml/Binder.h"
 #include "io/xml/XsdCompiler.h"
 
@@ -260,4 +260,423 @@ TEST_CASE("Compile-time XSD binding (Crossref 3.0) and XPath 3.1 extraction (Ope
         CHECK(!benzeneBonds[1].k.empty());
     }
 }
+
+TEST_CASE("Compile-time XSD binding and XPath 3.1 evaluation for Sitemap, Siteindex, GPX, and GraphML") {
+    static constexpr char8_t g4LexerBuf[] = {
+        #embed "XPath31Lexer.g4"
+    };
+    static constexpr char8_t g4ParserBuf[] = {
+        #embed "XPath31Parser.g4"
+    };
+    static constexpr char8_t sitemapXsdBuf[] = {
+        #embed "sitemap.xsd"
+    };
+    static constexpr char8_t siteindexXsdBuf[] = {
+        #embed "siteindex.xsd"
+    };
+    static constexpr char8_t gpxXsdBuf[] = {
+        #embed "gpx.xsd"
+    };
+    static constexpr char8_t graphmlXsdBuf[] = {
+        #embed "graphml-structure.xsd"
+    };
+
+    // 1. Bake ANTLR4 XPath 3.1 lexer & parser into .rodata
+    static constexpr auto lexerAST  = sylvanmats::antlr4::parse::G4Reader::bake(g4LexerBuf);
+    static constexpr auto parserAST = sylvanmats::antlr4::parse::G4Reader::bake(g4ParserBuf);
+
+    static constexpr auto compiledLexer =
+        sylvanmats::primeval::LexerGenerator<>::generate(g4LexerBuf, lexerAST);
+    static constexpr auto compiledParser =
+        sylvanmats::primeval::ParserGenerator<>::generate(
+            g4ParserBuf, parserAST, g4LexerBuf, compiledLexer
+        );
+
+    constexpr std::u8string_view lexerSrc{g4LexerBuf, sizeof(g4LexerBuf)};
+    constexpr std::u8string_view parserSrc{g4ParserBuf, sizeof(g4ParserBuf)};
+
+    // 2. Bake the four compact XSDs into .rodata at consteval time
+    static constexpr auto sitemapSchema =
+        sylvanmats::io::xml::XsdCompiler<512, 512, 64, 64>::bake(sitemapXsdBuf);
+    static constexpr auto siteindexSchema =
+        sylvanmats::io::xml::XsdCompiler<256, 256, 32, 32>::bake(siteindexXsdBuf);
+    static constexpr auto gpxSchema =
+        sylvanmats::io::xml::XsdCompiler<1024, 1024, 128, 128>::bake(gpxXsdBuf);
+    static constexpr auto graphmlSchema =
+        sylvanmats::io::xml::XsdCompiler<1024, 1024, 128, 128>::bake(graphmlXsdBuf);
+
+        auto to_str = [](std::u8string_view sv) {
+            return std::string(reinterpret_cast<const char*>(sv.data()), sv.size());
+        };
+    STATIC_CHECK(sitemapSchema.target_namespace == u8"http://www.sitemaps.org/schemas/sitemap/0.9");
+    STATIC_CHECK(siteindexSchema.target_namespace == u8"http://www.sitemaps.org/schemas/sitemap/0.9");
+    STATIC_CHECK(gpxSchema.target_namespace == u8"http://www.topografix.com/GPX/1/1");
+    STATIC_CHECK(graphmlSchema.target_namespace == u8"http://graphml.graphdrawing.org/xmlns");
+
+    SUBCASE("sitemap.xsd - compile-time hierarchy and XPath 3.1 URL extraction") {
+        static constexpr uint16_t ID_URLSET     = sitemapSchema.elements.id_of<"urlset">(sitemapSchema.xsd_source_);
+        static constexpr uint16_t ID_URL        = sitemapSchema.elements.id_of<"url">(sitemapSchema.xsd_source_);
+        static constexpr uint16_t ID_LOC        = sitemapSchema.elements.id_of<"loc">(sitemapSchema.xsd_source_);
+        static constexpr uint16_t ID_CHANGEFREQ = sitemapSchema.elements.id_of<"changefreq">(sitemapSchema.xsd_source_);
+        static constexpr uint16_t ID_PRIORITY   = sitemapSchema.elements.id_of<"priority">(sitemapSchema.xsd_source_);
+
+        STATIC_CHECK(ID_URLSET != 0);
+        STATIC_CHECK(sitemapSchema.is_valid_child(ID_URLSET, ID_URL));
+        STATIC_CHECK(sitemapSchema.is_valid_child(ID_URL, ID_LOC));
+        STATIC_CHECK(sitemapSchema.is_valid_child(ID_URL, ID_CHANGEFREQ));
+        STATIC_CHECK(sitemapSchema.is_valid_child(ID_URL, ID_PRIORITY));
+
+        static constexpr auto q_weekly_loc = bake_xpath_query(
+            u8"//url[changefreq='weekly']/loc",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+        static constexpr auto q_priority = bake_xpath_query(
+            u8"//url/priority",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+
+        constexpr std::u8string_view sampleSitemap =
+            u8R"(<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://sitemaps.org">
+  <url>
+    <loc>https://example.org</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://example.org</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.2</priority>
+  </url>
+</urlset>)";
+
+        sylvanmats::io::xml::Binder<64, 64, 8, 16> binder(sampleSitemap, &sitemapSchema);
+        REQUIRE(binder.vertices().size() >= 9);
+        CHECK(binder.vertices()[0].xsd_element_id == ID_URLSET);
+        CHECK(binder.vertices()[1].xsd_element_id == ID_URL);
+
+        cairns::fixed_stack<std::u8string_view, 4> weeklyLocs{};
+        binder.query(q_weekly_loc, [&](auto, auto, std::u8string_view txt) {
+            weeklyLocs.push(txt);
+        });
+        REQUIRE(weeklyLocs.size() == 1);
+        CHECK(weeklyLocs[0] == u8"https://example.org");
+
+        cairns::fixed_stack<std::u8string_view, 4> priorities{};
+        binder.query(q_priority, [&](auto, auto, std::u8string_view txt) {
+            priorities.push(txt);
+        });
+        REQUIRE(priorities.size() == 2);
+        CHECK(priorities[0] == u8"0.8");
+        CHECK(priorities[1] == u8"0.2");
+    }
+
+    SUBCASE("siteindex.xsd - xs:all unordered children and XPath 3.1 child sitemap lookup") {
+        static constexpr uint16_t ID_SITEMAPINDEX = siteindexSchema.elements.id_of<"sitemapindex">(siteindexSchema.xsd_source_);
+        static constexpr uint16_t ID_SITEMAP      = siteindexSchema.elements.id_of<"sitemap">(siteindexSchema.xsd_source_);
+        static constexpr uint16_t ID_LOC          = siteindexSchema.elements.id_of<"loc">(siteindexSchema.xsd_source_);
+        static constexpr uint16_t ID_LASTMOD      = siteindexSchema.elements.id_of<"lastmod">(siteindexSchema.xsd_source_);
+
+        STATIC_CHECK(ID_SITEMAPINDEX != 0);
+        STATIC_CHECK(siteindexSchema.is_valid_child(ID_SITEMAPINDEX, ID_SITEMAP));
+        STATIC_CHECK(siteindexSchema.is_valid_child(ID_SITEMAP, ID_LOC));
+        STATIC_CHECK(siteindexSchema.is_valid_child(ID_SITEMAP, ID_LASTMOD));
+
+        static constexpr auto q_locs = bake_xpath_query(
+            u8"//sitemapindex/sitemap/loc",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+
+        // Intentionally reversed <lastmod> / <loc> order to exercise xs:all
+        constexpr std::u8string_view sampleSiteindex =
+            u8R"(<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://sitemaps.org">
+  <sitemap>
+    <lastmod>2026-12-01T00:00:00+00:00</lastmod>
+    <loc>https://example.org</loc>
+  </sitemap>
+  <sitemap>
+    <loc>https://example.org</loc>
+    <lastmod>2026-12-30T12:00:00+00:00</lastmod>
+  </sitemap>
+</sitemapindex>)";
+
+        sylvanmats::io::xml::Binder<64, 64, 8, 16> binder(sampleSiteindex, &siteindexSchema);
+        REQUIRE(binder.vertices().size() >= 7);
+        CHECK(binder.vertices()[0].xsd_element_id == ID_SITEMAPINDEX);
+
+        cairns::fixed_stack<std::u8string_view, 4> locs{};
+        binder.query(q_locs, [&](auto, auto, std::u8string_view txt) {
+            locs.push(txt);
+        });
+        REQUIRE(locs.size() == 2);
+        CHECK(locs[0] == u8"https://example.org");
+        CHECK(locs[1] == u8"https://example.org");
+    }
+
+    SUBCASE("gpx.xsd - attribute predicates and waypoint elevation extraction") {
+        static constexpr uint16_t ID_GPX  = gpxSchema.elements.id_of<"gpx">(gpxSchema.xsd_source_);
+        static constexpr uint16_t ID_WPT  = gpxSchema.elements.id_of<"wpt">(gpxSchema.xsd_source_);
+        static constexpr uint16_t ID_ELE  = gpxSchema.elements.id_of<"ele">(gpxSchema.xsd_source_);
+        static constexpr uint16_t ID_NAME = gpxSchema.elements.id_of<"name">(gpxSchema.xsd_source_);
+
+        STATIC_CHECK(ID_GPX != 0);
+        STATIC_CHECK(gpxSchema.is_valid_child(ID_GPX, ID_WPT));
+        STATIC_CHECK(gpxSchema.is_valid_child(ID_WPT, ID_ELE));
+        STATIC_CHECK(gpxSchema.is_valid_child(ID_WPT, ID_NAME));
+
+        static constexpr auto q_summit_wpt = bake_xpath_query(
+            u8"//gpx/wpt[@lat='40.7934']",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+        static constexpr auto q_summit_ele = bake_xpath_query(
+            u8"//gpx/wpt[@lat='40.7934']/ele",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+
+        constexpr std::u8string_view sampleGpx =
+            u8R"(<?xml version="1.0" encoding="UTF-8"?>
+<gpx xmlns="http://topografix.com" version="1.1" creator="xml-thresher">
+  <wpt lat="40.7934" lon="-77.8600">
+    <ele>352.0</ele>
+    <name>State College</name>
+  </wpt>
+  <wpt lat="40.8210" lon="-77.9012">
+    <ele>510.5</ele>
+    <name>Ridge Overlook</name>
+  </wpt>
+</gpx>)";
+
+        sylvanmats::io::xml::Binder<64, 64, 8, 16> binder(sampleGpx, &gpxSchema);
+        REQUIRE(binder.vertices().size() >= 7);
+        CHECK(binder.vertices()[0].xsd_element_id == ID_GPX);
+
+        std::u8string_view matchedLon{};
+        binder.query(q_summit_wpt, [&](auto, std::span<const sylvanmats::xml::XmlAttributeView> attrs, auto) {
+            for (const auto& a : attrs) {
+                if (a.name == u8"lon") matchedLon = a.value;
+            }
+        });
+        CHECK(matchedLon == u8"-77.8600");
+
+        std::u8string_view matchedEle{};
+        binder.query(q_summit_ele, [&](auto, auto, std::u8string_view txt) {
+            matchedEle = txt;
+        });
+        CHECK(matchedEle == u8"352.0");
+    }
+
+    SUBCASE("graphml-structure.xsd - graph nodes, edges, and typed data attributes") {
+        static constexpr uint16_t ID_GRAPHML = graphmlSchema.elements.id_of<"graphml">(graphmlSchema.xsd_source_);
+        static constexpr uint16_t ID_GRAPH   = graphmlSchema.elements.id_of<"graph">(graphmlSchema.xsd_source_);
+        static constexpr uint16_t ID_NODE    = graphmlSchema.elements.id_of<"node">(graphmlSchema.xsd_source_);
+        static constexpr uint16_t ID_EDGE    = graphmlSchema.elements.id_of<"edge">(graphmlSchema.xsd_source_);
+        static constexpr uint16_t ID_DATA    = graphmlSchema.elements.id_of<"data">(graphmlSchema.xsd_source_);
+
+        STATIC_CHECK(ID_GRAPHML != 0);
+        STATIC_CHECK(graphmlSchema.is_valid_child(ID_GRAPHML, ID_GRAPH));
+        STATIC_CHECK(graphmlSchema.is_valid_child(ID_GRAPH, ID_NODE));
+        STATIC_CHECK(graphmlSchema.is_valid_child(ID_GRAPH, ID_EDGE));
+        STATIC_CHECK(graphmlSchema.is_valid_child(ID_NODE, ID_DATA));
+
+        static constexpr auto q_directed_edges = bake_xpath_query(
+            u8"//graph[@edgedefault='directed']/edge",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+        static constexpr auto q_node_weight = bake_xpath_query(
+            u8"//graph/node[@id='n1']/data[@key='d0']",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+
+        constexpr std::u8string_view sampleGraphml =
+            u8R"(<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphdrawing.org">
+  <key id="d0" for="node" attr.name="weight" attr.type="double"/>
+  <graph id="G" edgedefault="directed">
+    <node id="n0">
+      <data key="d0">1.0</data>
+    </node>
+    <node id="n1">
+      <data key="d0">2.5</data>
+    </node>
+    <edge id="e0" source="n0" target="n1"/>
+  </graph>
+</graphml>)";
+
+        sylvanmats::io::xml::Binder<64, 64, 8, 16> binder(sampleGraphml, &graphmlSchema);
+        REQUIRE(binder.vertices().size() >= 7);
+        CHECK(binder.vertices()[0].xsd_element_id == ID_GRAPHML);
+        CHECK(binder.vertices()[2].xsd_element_id == ID_GRAPH);
+
+        std::u8string_view edgeSource{};
+        std::u8string_view edgeTarget{};
+        binder.query(q_directed_edges, [&](auto, std::span<const sylvanmats::xml::XmlAttributeView> attrs, auto) {
+            for (const auto& a : attrs) {
+                if (a.name == u8"source") edgeSource = a.value;
+                if (a.name == u8"target") edgeTarget = a.value;
+            }
+        });
+        CHECK(edgeSource == u8"n0");
+        CHECK(edgeTarget == u8"n1");
+
+        std::u8string_view n1Weight{};
+        binder.query(q_node_weight, [&](auto, auto, std::u8string_view txt) {
+            n1Weight = txt;
+        });
+        CHECK(n1Weight == u8"2.5");
+    }
+
+    SUBCASE("Negative validation - is_valid_child rejects invalid parent/child pairs at consteval time") {
+        // Sitemap element IDs
+        static constexpr uint16_t SM_URLSET   = sitemapSchema.elements.id_of<"urlset">(sitemapSchema.xsd_source_);
+        static constexpr uint16_t SM_URL      = sitemapSchema.elements.id_of<"url">(sitemapSchema.xsd_source_);
+        static constexpr uint16_t SM_LOC      = sitemapSchema.elements.id_of<"loc">(sitemapSchema.xsd_source_);
+        static constexpr uint16_t SM_PRIORITY = sitemapSchema.elements.id_of<"priority">(sitemapSchema.xsd_source_);
+
+        STATIC_CHECK(!sitemapSchema.is_valid_child(SM_URLSET, SM_LOC));      // <loc> cannot sit directly under <urlset>
+        STATIC_CHECK(!sitemapSchema.is_valid_child(SM_URLSET, SM_PRIORITY)); // <priority> cannot sit directly under <urlset>
+        STATIC_CHECK(!sitemapSchema.is_valid_child(SM_URL, SM_URLSET));      // inverted root/child hierarchy
+        STATIC_CHECK(!sitemapSchema.is_valid_child(SM_LOC, SM_PRIORITY));    // simpleType leaf <loc> cannot contain children
+        STATIC_CHECK(!sitemapSchema.is_valid_child(SM_URL, SM_URL));         // <url> is not recursive
+
+        // Siteindex element IDs
+        static constexpr uint16_t SI_INDEX   = siteindexSchema.elements.id_of<"sitemapindex">(siteindexSchema.xsd_source_);
+        static constexpr uint16_t SI_SITEMAP = siteindexSchema.elements.id_of<"sitemap">(siteindexSchema.xsd_source_);
+        static constexpr uint16_t SI_LOC     = siteindexSchema.elements.id_of<"loc">(siteindexSchema.xsd_source_);
+        static constexpr uint16_t SI_LASTMOD = siteindexSchema.elements.id_of<"lastmod">(siteindexSchema.xsd_source_);
+
+        STATIC_CHECK(!siteindexSchema.is_valid_child(SI_INDEX, SI_LOC));     // <loc> must be wrapped in <sitemap>
+        STATIC_CHECK(!siteindexSchema.is_valid_child(SI_INDEX, SI_LASTMOD)); // <lastmod> must be wrapped in <sitemap>
+        STATIC_CHECK(!siteindexSchema.is_valid_child(SI_LOC, SI_LASTMOD));   // leaf elements cannot nest
+
+        // GPX 1.1 element IDs
+        static constexpr uint16_t GPX_ROOT = gpxSchema.elements.id_of<"gpx">(gpxSchema.xsd_source_);
+        static constexpr uint16_t GPX_WPT  = gpxSchema.elements.id_of<"wpt">(gpxSchema.xsd_source_);
+        static constexpr uint16_t GPX_ELE  = gpxSchema.elements.id_of<"ele">(gpxSchema.xsd_source_);
+        static constexpr uint16_t GPX_TRK  = gpxSchema.elements.id_of<"trk">(gpxSchema.xsd_source_);
+
+        STATIC_CHECK(!gpxSchema.is_valid_child(GPX_ROOT, GPX_ELE));          // <ele> belongs under <wpt>/<trkpt>, not <gpx>
+        STATIC_CHECK(!gpxSchema.is_valid_child(GPX_WPT, GPX_TRK));           // <trk> cannot nest inside <wpt>
+        STATIC_CHECK(!gpxSchema.is_valid_child(GPX_ELE, GPX_WPT));           // scalar <ele> cannot contain <wpt>
+
+        // GraphML element IDs
+        static constexpr uint16_t GML_ROOT  = graphmlSchema.elements.id_of<"graphml">(graphmlSchema.xsd_source_);
+        static constexpr uint16_t GML_GRAPH = graphmlSchema.elements.id_of<"graph">(graphmlSchema.xsd_source_);
+        static constexpr uint16_t GML_NODE  = graphmlSchema.elements.id_of<"node">(graphmlSchema.xsd_source_);
+        static constexpr uint16_t GML_EDGE  = graphmlSchema.elements.id_of<"edge">(graphmlSchema.xsd_source_);
+        static constexpr uint16_t GML_DATA  = graphmlSchema.elements.id_of<"data">(graphmlSchema.xsd_source_);
+
+        STATIC_CHECK(!graphmlSchema.is_valid_child(GML_NODE, GML_ROOT));     // <graphml> cannot nest inside <node>
+        STATIC_CHECK(!graphmlSchema.is_valid_child(GML_NODE, GML_EDGE));     // <edge> cannot nest inside <node>
+        STATIC_CHECK(!graphmlSchema.is_valid_child(GML_DATA, GML_NODE));     // <node> cannot nest inside <data>
+        STATIC_CHECK(graphmlSchema.is_valid_child(GML_NODE, GML_GRAPH));     // nested subgraphs (<node><graph>...</graph></node>) are valid in GraphML!
+        STATIC_CHECK(graphmlSchema.is_valid_child(0, GML_GRAPH));            // ID 0 is the unconstrained/xs:any wildcard
+        STATIC_CHECK(graphmlSchema.is_valid_child(9999, GML_GRAPH));         // out-of-range ID safely falls back to true without OOB read
+    }
+
+    SUBCASE("Numeric range predicates (>, >=, <, <=, !=) on child elements and attributes") {
+        // 1. Sitemap child-element decimal comparisons
+        static constexpr auto q_high_priority = bake_xpath_query(
+            u8"//url[priority >= 0.5]/loc",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+        static constexpr auto q_low_priority = bake_xpath_query(
+            u8"//url[priority < 0.5]/loc",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+        static constexpr auto q_not_default_priority = bake_xpath_query(
+            u8"//url[priority != 0.5]/loc",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+
+        constexpr std::u8string_view numericSitemap =
+            u8R"(<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://sitemaps.org">
+  <url>
+    <loc>https://example.org</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://example.org</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://example.org</loc>
+    <priority>0.2</priority>
+  </url>
+</urlset>)";
+
+        sylvanmats::io::xml::Binder<64, 64, 8, 16> smBinder(numericSitemap, &sitemapSchema);
+
+        cairns::fixed_stack<std::u8string_view, 4> highLocs{};
+        smBinder.query(q_high_priority, [&](auto, auto, std::u8string_view txt) { highLocs.push(txt); });
+        REQUIRE(highLocs.size() == 2);
+        CHECK(highLocs[0] == u8"https://example.org");
+        CHECK(highLocs[1] == u8"https://example.org");
+
+        cairns::fixed_stack<std::u8string_view, 4> lowLocs{};
+        smBinder.query(q_low_priority, [&](auto, auto, std::u8string_view txt) { lowLocs.push(txt); });
+        REQUIRE(lowLocs.size() == 1);
+        CHECK(lowLocs[0] == u8"https://example.org");
+
+        cairns::fixed_stack<std::u8string_view, 4> nonDefaultLocs{};
+        smBinder.query(q_not_default_priority, [&](auto, auto, std::u8string_view txt) { nonDefaultLocs.push(txt); });
+        REQUIRE(nonDefaultLocs.size() == 2);
+        CHECK(nonDefaultLocs[0] == u8"https://example.org");
+        CHECK(nonDefaultLocs[1] == u8"https://example.org");
+
+        // 2. GPX elevation (>) and attribute latitude (<=) comparisons
+        static constexpr auto q_high_ele = bake_xpath_query(
+            u8"//gpx/wpt[ele > 400]/name",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+        static constexpr auto q_south_wpt = bake_xpath_query(
+            u8"//gpx/wpt[@lat <= 40.80]/name",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+
+        constexpr std::u8string_view numericGpx =
+            u8R"(<?xml version="1.0" encoding="UTF-8"?>
+<gpx xmlns="http://topografix.com" version="1.1" creator="xml-thresher">
+  <wpt lat="40.7934" lon="-77.8600">
+    <ele>352.0</ele>
+    <name>Valley Floor</name>
+  </wpt>
+  <wpt lat="40.8000" lon="-77.8800">
+    <ele>400.0</ele>
+    <name>Mid Bench</name>
+  </wpt>
+  <wpt lat="40.8210" lon="-77.9012">
+    <ele>510.5</ele>
+    <name>Ridge Overlook</name>
+  </wpt>
+</gpx>)";
+
+        sylvanmats::io::xml::Binder<64, 64, 8, 16> gpxBinder(numericGpx, &gpxSchema);
+
+        cairns::fixed_stack<std::u8string_view, 4> above400{};
+        gpxBinder.query(q_high_ele, [&](auto, auto, std::u8string_view txt) { above400.push(txt); });
+        REQUIRE(above400.size() == 1);
+        CHECK(above400[0] == u8"Ridge Overlook"); // 400.0 is strictly excluded by '>'
+
+        cairns::fixed_stack<std::u8string_view, 4> southNames{};
+        gpxBinder.query(q_south_wpt, [&](auto, auto, std::u8string_view txt) { southNames.push(txt); });
+        REQUIRE(southNames.size() == 2);
+        CHECK(southNames[0] == u8"Valley Floor");
+        CHECK(southNames[1] == u8"Mid Bench");     // 40.8000 is included by '<='
+        static constexpr auto q_west_wpt = bake_xpath_query(
+            u8"//gpx/wpt[@lon < -77.87]/name",
+            compiledParser, parserSrc, compiledLexer, lexerSrc
+        );
+        STATIC_CHECK(q_west_wpt.steps[1].predicates[0].rhs_negated);
+
+        cairns::fixed_stack<std::u8string_view, 4> westNames{};
+        gpxBinder.query(q_west_wpt, [&](auto, auto, std::u8string_view txt) { westNames.push(txt); });
+        REQUIRE(westNames.size() == 2);
+        CHECK(westNames[0] == u8"Mid Bench");
+        CHECK(westNames[1] == u8"Ridge Overlook");
+    }
+}
+
 }

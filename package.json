@@ -7,20 +7,15 @@
   "private": null,
   "dependencies": {
     "mio": "mandreyel/mio",
-    "openssl": "openssl/openssl#openssl-3.3.1",
-    "expected" : "TartanLlama/expected",
-    "graph-v3": "stdgraph/graph-v3",
-    "antlr4-thresher" : "DataDriven-CAM/antlr4-thresher",
-    "antlr4": "antlr/antlr4",
-    "zlib": "madler/zlib",
-    "llama": "ggml-org/llama.cpp"
+    "antlr4-thresher" : "DataDriven-CAM/antlr4-thresher"
   },
   "devDependencies": {
     "doctest": "onqtam/doctest",
     "openff-forcefields": "openforcefield/openff-forcefields",
     "crossref-schema": "gitlab:crossref/schema",
     "fmt": "fmtlib/fmt",
-    "grammars-v4": "antlr/grammars-v4"
+    "grammars-v4": "antlr/grammars-v4",
+    "llama": "ggml-org/llama.cpp"
   },
   "scripts": {
     "clean" : "make clean",

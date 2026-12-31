@@ -1,6 +1,7 @@
 
 -include build/src/io/xml/Binder.d
 -include build/src/io/xml/Path.d
+-include build/src/xml_xpath_test.d
 
 MODULE_DIRECTORY ?= ../cpp_modules/
 OPT_FLAGS ?= -O3 -fhardened
@@ -25,7 +26,7 @@ build/src/path_test.o: CXXFLAGS= -fconcepts-diagnostics-depth=2 -DNDEBUG $(OPT_F
 build/src/path_test.o: src/path_test.cpp
 	$(CXX) $(CXXFLAGS) -c -o build/src/path_test.o src/path_test.cpp
 
-build/src/xml_xpath_test.o: CXXFLAGS= -fconcepts-diagnostics-depth=2 -DNDEBUG $(OPT_FLAGS) -pthread -std=c++26  -fcontracts -freflection -fconstexpr-ops-limit=134217728 --embed-dir=$(MODULE_DIRECTORY)/crossref-schema/schemas --embed-dir=$(MODULE_DIRECTORY)/openff-forcefields/openforcefields/offxml --embed-dir=$(MODULE_DIRECTORY)/grammars-v4/antlr/antlr4 --embed-dir=$(MODULE_DIRECTORY)/grammars-v4/xpath/xpath31 -I../include -I../src -I../include/io/xpath -I../external/cairns/include -I$(MODULE_DIRECTORY)/doctest -I$(MODULE_DIRECTORY)/mio/include -I$(MODULE_DIRECTORY)/expected/include -I$(MODULE_DIRECTORY)/graph-v3/include -I$(MODULE_DIRECTORY)/zlib/dist/include -I$(MODULE_DIRECTORY)/antlr4-thresher/include -MMD -Wl,--allow-multiple-definition
+build/src/xml_xpath_test.o: CXXFLAGS= -fconcepts-diagnostics-depth=2 -DNDEBUG $(OPT_FLAGS) -pthread -std=c++26  -fcontracts -freflection -fconstexpr-ops-limit=134217728 --embed-dir=$(PWD)/examples --embed-dir=$(PWD)/examples/graphml --embed-dir=$(MODULE_DIRECTORY)/crossref-schema/schemas --embed-dir=$(MODULE_DIRECTORY)/openff-forcefields/openforcefields/offxml --embed-dir=$(MODULE_DIRECTORY)/grammars-v4/antlr/antlr4 --embed-dir=$(MODULE_DIRECTORY)/grammars-v4/xpath/xpath31 -I../include -I../src -I../include/io/xpath -I../external/cairns/include -I$(MODULE_DIRECTORY)/doctest -I$(MODULE_DIRECTORY)/mio/include -I$(MODULE_DIRECTORY)/expected/include -I$(MODULE_DIRECTORY)/graph-v3/include -I$(MODULE_DIRECTORY)/zlib/dist/include -I$(MODULE_DIRECTORY)/antlr4-thresher/include -MMD -Wl,--allow-multiple-definition
 build/src/xml_xpath_test.o: src/xml_xpath_test.cpp
 	$(CXX) $(CXXFLAGS) -c -o build/src/xml_xpath_test.o src/xml_xpath_test.cpp
 
