@@ -8,7 +8,7 @@ OPT_FLAGS ?= -O3 -fhardened
 
 all: LDFLAGS= -fuse-ld=gold -L../ -lxmlthresher -ldl -pthread 
 all: build/src/binding_test.o build/src/metaphrase_test.o build/src/morphing_test.o build/src/path_test.o build/src/xml_xpath_test.o build/src/test.o
-	$(CXX) $(LDFLAGS) -o test $(wildcard build/src/*.o) 
+	$(CXX) $(LDFLAGS) build/src/binding_test.o build/src/metaphrase_test.o build/src/morphing_test.o build/src/path_test.o build/src/xml_xpath_test.o build/src/test.o  -o test
 
 build/src/binding_test.o: CXXFLAGS= -DNDEBUG $(OPT_FLAGS) -pthread -std=c++26 -fcontracts -freflection -I../include -I../external/cairns/include -I$(MODULE_DIRECTORY)/doctest -I../src -I../src/parsing -I$(MODULE_DIRECTORY)/mio/include -I$(MODULE_DIRECTORY)/fmt/dist/include -I$(MODULE_DIRECTORY)/zlib/dist/include -I$(MODULE_DIRECTORY)/antlr4-thresher/include -MMD -Wl,--allow-multiple-definition
 build/src/binding_test.o: src/binding_test.cpp
