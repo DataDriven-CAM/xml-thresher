@@ -2,8 +2,6 @@
 #include <ranges>
 #include <cmath>
 
-#include "graph/container/compressed_graph.hpp"
-
 #include "io/xml/Path.h"
 
 #include <iostream>
