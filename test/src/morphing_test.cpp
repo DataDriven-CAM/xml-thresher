@@ -10,7 +10,6 @@
 
 #include "io/xml/Path.h"
 #include "io/xslt/Morpher.h"
-#include "graph/algorithm/connected_components.hpp"
 
 TEST_SUITE("morphings"){
 

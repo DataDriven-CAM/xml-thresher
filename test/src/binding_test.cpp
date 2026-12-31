@@ -16,8 +16,6 @@
 
 #include "io/xml/Path.h"
 #include "io/xml/Binder.h"
-#include "graph/algorithm/connected_components.hpp"
-#include "graph/algorithm/tarjan_scc.hpp"
 
 TEST_SUITE("bindings"){
 

@@ -16,8 +16,6 @@
 #include "io/xml/Path.h"
 #include "io/xml/Binder.h"
 
-#include "graph/views/dfs.hpp"
-
 constexpr inline auto string_hash(const char *s) {
     unsigned long long hash{}, c{};
     for (auto p = s; *p; ++p, ++c) {
